@@ -10,10 +10,10 @@
 
 		<!-- NuGet Package Identity -->
 		<PackageId>SkyWebFramework.Logging</PackageId>
-		<Version>1.0.2</Version>
-		<PackageVersion>1.0.2</PackageVersion>
-		<AssemblyVersion>1.0.2.0</AssemblyVersion>
-		<FileVersion>1.0.2.0</FileVersion>
+		<Version>1.1.0</Version>
+		<PackageVersion>$(Version)</PackageVersion>
+		<AssemblyVersion>1.1.0.0</AssemblyVersion>
+		<FileVersion>1.1.0.0</FileVersion>
 
 		<!-- Author Information -->
 		<Authors>Surya Pratap Singh</Authors>
@@ -55,6 +55,10 @@
 
 		<!-- Release Notes -->
 		<PackageReleaseNotes>
+			Version 1.1.0 - Reliability and structured logging
+			- Drain queued logs on shutdown and improve rotation, compression, and retention
+			- Preserve structured properties, scopes, and trace context
+
 			Version 1.0.2 - Open-Source &amp; CI/CD Release
 			- Added GitHub repository metadata, SourceLink URLs, and unit test suite (SkyWebFramework.Logging.Tests)
 			- Fixed README.md filename casing for cross-platform Linux builds

@@ -1,0 +1,136 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<!-- Target Multiple .NET Versions -->
+		<TargetFrameworks>net8.0;net7.0;net6.0</TargetFrameworks>
+		<LangVersion>latest</LangVersion>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+
+		<!-- NuGet Package Identity -->
+		<PackageId>SkyWebFramework.Logging</PackageId>
+		<Version>1.0.1</Version>
+		<PackageVersion>1.0.1</PackageVersion>
+		<AssemblyVersion>1.0.0.0</AssemblyVersion>
+		<FileVersion>1.0.0.0</FileVersion>
+
+		<!-- Author Information -->
+		<Authors>Surya Pratap Singh</Authors>
+		<Company>SkyWebFramework</Company>
+		<Product>SkyWebFramework File Logger</Product>
+		<Copyright>Copyright © 2025 Surya Pratap Singh</Copyright>
+
+		<!-- Package Description (SEO Optimized) -->
+		<Title>SkyWebFramework.Logging - High-Performance File Logger for .NET</Title>
+		<Description>A lightweight, high-performance file logger for .NET applications with smart category filtering, automatic log rotation, file compression, configurable retention policies, and async writing. Perfect for production environments requiring structured file-based logging without external dependencies. Supports .NET 6.0, 7.0, and 8.0 with minimal overhead and maximum throughput.</Description>
+		<Summary>High-performance file logger with smart filtering, auto-compression, log rotation, and async writing for .NET 6+.</Summary>
+		<PackageDescription>
+			SkyWebFramework.Logging provides enterprise-grade file logging capabilities with zero external dependencies (except Microsoft.Extensions.Logging). Features include smart category-based filtering, automatic daily log rotation, background file compression, configurable retention policies, async non-blocking writes, structured logging support, and production-ready performance optimizations. Ideal for microservices, web APIs, and distributed systems.
+		</PackageDescription>
+
+		<!-- SEO-Optimized Tags -->
+		<PackageTags>
+			logging;file-logger;log-rotation;log-compression;async-logging;
+			structured-logging;high-performance;category-filtering;
+			file-logging;text-logging;daily-rotation;log-retention;
+			production-logging;enterprise-logging;background-logging;
+			dotnet;csharp;net8;net7;net6;
+			skywebframework;microsoft-extensions-logging;ilogger;
+			log-management;audit-logging;application-logging;
+			lightweight;zero-dependencies;netstandard;aspnetcore
+		</PackageTags>
+
+		<!-- Project URLs -->
+		
+		<PackageReadmeFile>README.md</PackageReadmeFile>
+
+		<!-- License -->
+		<PackageLicenseExpression>MIT</PackageLicenseExpression>
+
+		<!-- Icon Configuration -->
+		<PackageIcon>SkyWebFramework.png</PackageIcon>
+
+		<!-- Release Notes -->
+		<PackageReleaseNotes>
+			Version 1.0.0 - Initial Release
+
+			✨ Features:
+			- High-performance async file logging with minimal overhead
+			- Smart category-based filtering (include/exclude patterns)
+			- Automatic daily log rotation with customizable naming
+			- Background file compression (gzip) for older logs
+			- Configurable retention policies (days/file count)
+			- Thread-safe non-blocking writes
+			- Structured logging support with scopes
+			- Zero external dependencies (except Microsoft.Extensions.Logging)
+			- Production-ready with extensive error handling
+			- Supports .NET 6.0, 7.0, and 8.0
+
+			🚀 Performance:
+			- Async non-blocking I/O operations
+			- Efficient buffering and batching
+			- Background compression doesn't block logging
+			- Minimal memory allocation
+
+			📦 Easy Integration:
+			- Simple setup with ILoggingBuilder extension
+			- Fluent configuration API
+			- Works with ASP.NET Core, Console Apps, and Worker Services
+			- Compatible with standard ILogger interface
+		</PackageReleaseNotes>
+
+		<!-- Documentation -->
+		<GenerateDocumentationFile>true</GenerateDocumentationFile>
+		<DocumentationFile>bin\$(Configuration)\$(TargetFramework)\$(AssemblyName).xml</DocumentationFile>
+		<NoWarn>$(NoWarn);1591</NoWarn>
+
+		<!-- NuGet Build Options -->
+		<GeneratePackageOnBuild>true</GeneratePackageOnBuild>
+		<IncludeSymbols>true</IncludeSymbols>
+		<SymbolPackageFormat>snupkg</SymbolPackageFormat>
+		<EmbedUntrackedSources>true</EmbedUntrackedSources>
+		<PublishRepositoryUrl>true</PublishRepositoryUrl>
+
+		<!-- Package Requirements -->
+		<PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
+		<DevelopmentDependency>false</DevelopmentDependency>
+	</PropertyGroup>
+
+	<!-- Framework-Specific Dependencies -->
+	<ItemGroup Condition="'$(TargetFramework)' == 'net8.0'">
+		<PackageReference Include="Microsoft.Extensions.Logging" Version="8.0.0" />
+		<PackageReference Include="Microsoft.Extensions.Logging.Configuration" Version="8.0.0" />
+	</ItemGroup>
+
+	<ItemGroup Condition="'$(TargetFramework)' == 'net7.0'">
+		<PackageReference Include="Microsoft.Extensions.Logging" Version="7.0.0" />
+		<PackageReference Include="Microsoft.Extensions.Logging.Configuration" Version="7.0.0" />
+	</ItemGroup>
+
+	<ItemGroup Condition="'$(TargetFramework)' == 'net6.0'">
+		<PackageReference Include="Microsoft.Extensions.Logging" Version="6.0.0" />
+		<PackageReference Include="Microsoft.Extensions.Logging.Configuration" Version="6.0.0" />
+	</ItemGroup>
+
+	<!-- Source Link Support -->
+	<ItemGroup>
+		<PackageReference Include="Microsoft.SourceLink.GitHub" Version="8.0.0" PrivateAssets="All" />
+	</ItemGroup>
+
+	<!-- Include Files in NuGet Package -->
+	<ItemGroup>
+		<None Include="README.md" Pack="true" PackagePath="\" />
+		<None Include="SkyWebFramework.png" Pack="true" PackagePath="\" Condition="Exists('SkyWebFramework.png')" />
+		<None Include="CHANGELOG.md" Pack="true" PackagePath="\" Condition="Exists('CHANGELOG.md')" />
+		<None Include="LICENSE" Pack="true" PackagePath="\" Condition="Exists('LICENSE')" />
+	</ItemGroup>
+
+	<!-- Assembly Metadata -->
+	<PropertyGroup>
+		<AssemblyTitle>SkyWebFramework.Logging</AssemblyTitle>
+		<AssemblyName>SkyWebFramework.Logging</AssemblyName>
+		<RootNamespace>SkyWebFramework.Logging</RootNamespace>
+		<NeutralLanguage>en-US</NeutralLanguage>
+	</PropertyGroup>
+
+</Project>

@@ -8,7 +8,8 @@
 
 [![NuGet](https://img.shields.io/nuget/v/SkywebFramework.Logging?style=flat-square&color=blue)](https://www.nuget.org/packages/SkywebFramework.Logging)
 [![Downloads](https://img.shields.io/nuget/dt/SkywebFramework.Logging?style=flat-square&color=green)](https://www.nuget.org/packages/SkywebFramework.Logging)
-[![License](https://img.shields.io/badge/license-MIT-orange?style=flat-square)](LICENSE)
+[![GitHub Repository](https://img.shields.io/badge/GitHub-SkyWebFramework.Logging-181717?style=flat-square&logo=github)](https://github.com/SkyDevLab/SkyWebFramework.Logging)
+[![License](https://img.shields.io/badge/license-MIT-orange?style=flat-square)](https://github.com/SkyDevLab/SkyWebFramework.Logging/blob/main/LICENSE.txt)
 
 </div>
 

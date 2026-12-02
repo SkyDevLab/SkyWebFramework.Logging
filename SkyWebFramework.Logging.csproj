@@ -6,19 +6,20 @@
 		<LangVersion>latest</LangVersion>
 		<ImplicitUsings>enable</ImplicitUsings>
 		<Nullable>enable</Nullable>
+		<DefaultItemExcludes>$(DefaultItemExcludes);tests\**</DefaultItemExcludes>
 
 		<!-- NuGet Package Identity -->
 		<PackageId>SkyWebFramework.Logging</PackageId>
-		<Version>1.0.1</Version>
-		<PackageVersion>1.0.1</PackageVersion>
-		<AssemblyVersion>1.0.0.0</AssemblyVersion>
-		<FileVersion>1.0.0.0</FileVersion>
+		<Version>1.0.2</Version>
+		<PackageVersion>1.0.2</PackageVersion>
+		<AssemblyVersion>1.0.2.0</AssemblyVersion>
+		<FileVersion>1.0.2.0</FileVersion>
 
 		<!-- Author Information -->
 		<Authors>Surya Pratap Singh</Authors>
 		<Company>SkyWebFramework</Company>
 		<Product>SkyWebFramework File Logger</Product>
-		<Copyright>Copyright © 2025 Surya Pratap Singh</Copyright>
+		<Copyright>Copyright © 2026 Surya Pratap Singh</Copyright>
 
 		<!-- Package Description (SEO Optimized) -->
 		<Title>SkyWebFramework.Logging - High-Performance File Logger for .NET</Title>
@@ -41,7 +42,9 @@
 		</PackageTags>
 
 		<!-- Project URLs -->
-		
+		<PackageProjectUrl>https://github.com/SkyDevLab/SkyWebFramework.Logging</PackageProjectUrl>
+		<RepositoryUrl>https://github.com/SkyDevLab/SkyWebFramework.Logging.git</RepositoryUrl>
+		<RepositoryType>git</RepositoryType>
 		<PackageReadmeFile>README.md</PackageReadmeFile>
 
 		<!-- License -->
@@ -52,6 +55,10 @@
 
 		<!-- Release Notes -->
 		<PackageReleaseNotes>
+			Version 1.0.2 - Open-Source &amp; CI/CD Release
+			- Added GitHub repository metadata, SourceLink URLs, and unit test suite (SkyWebFramework.Logging.Tests)
+			- Fixed README.md filename casing for cross-platform Linux builds
+
 			Version 1.0.0 - Initial Release
 
 			✨ Features:
@@ -122,7 +129,7 @@
 		<None Include="README.md" Pack="true" PackagePath="\" />
 		<None Include="SkyWebFramework.png" Pack="true" PackagePath="\" Condition="Exists('SkyWebFramework.png')" />
 		<None Include="CHANGELOG.md" Pack="true" PackagePath="\" Condition="Exists('CHANGELOG.md')" />
-		<None Include="LICENSE" Pack="true" PackagePath="\" Condition="Exists('LICENSE')" />
+		<None Include="LICENSE.txt" Pack="true" PackagePath="\" Condition="Exists('LICENSE.txt')" />
 	</ItemGroup>
 
 	<!-- Assembly Metadata -->

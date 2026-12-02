@@ -1,237 +1,184 @@
-﻿using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging;
 using System;
-using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
-using System.Threading;
+using System.Text.RegularExpressions;
 using System.Threading.Channels;
 using System.Threading.Tasks;
 
 namespace SkyWebFramework.Logging
 {
-    public class EasyFileLoggerProvider : ILoggerProvider, IAsyncDisposable
+    public class EasyFileLoggerProvider : ILoggerProvider, ISupportExternalScope, IAsyncDisposable
     {
         private readonly Channel<string> _channel = Channel.CreateUnbounded<string>(new UnboundedChannelOptions
         {
             SingleWriter = false,
             SingleReader = true
         });
-        private readonly CancellationTokenSource _cts = new();
         private readonly Task _background;
-        private readonly object _fileLock = new();
+        private readonly object _disposeLock = new();
+        private Task? _disposeTask;
         private StreamWriter? _writer;
+        private IExternalScopeProvider _scopeProvider = new LoggerExternalScopeProvider();
         public EasyFileLoggerOptions Options { get; }
 
         public EasyFileLoggerProvider(Action<EasyFileLoggerOptions>? configure)
         {
             Options = new EasyFileLoggerOptions();
             configure?.Invoke(Options);
-            Directory.CreateDirectory(Path.GetDirectoryName(Options.Path) ?? "logs");
+            if (Options.KeepFiles < 0)
+                throw new ArgumentOutOfRangeException(nameof(Options.KeepFiles));
+            if (Options.MaxFileSizeBytes <= 0)
+                throw new ArgumentOutOfRangeException(nameof(Options.MaxFileSizeBytes));
+            var directory = Path.GetDirectoryName(Options.Path);
+            if (!string.IsNullOrEmpty(directory))
+                Directory.CreateDirectory(directory);
             OpenLogFile();
             _background = Task.Run(ProcessQueueAsync);
         }
 
         public ILogger CreateLogger(string categoryName) => new EasyFileLogger(categoryName, this);
 
+        public void SetScopeProvider(IExternalScopeProvider scopeProvider) =>
+            _scopeProvider = scopeProvider ?? throw new ArgumentNullException(nameof(scopeProvider));
+
+        internal IExternalScopeProvider ScopeProvider => _scopeProvider;
+
         private void OpenLogFile()
         {
-            lock (_fileLock)
+            _writer = new StreamWriter(new FileStream(Options.Path, FileMode.Append, FileAccess.Write, FileShare.Read))
             {
-                _writer?.Dispose();
-                _writer = new StreamWriter(new FileStream(Options.Path, FileMode.Append, FileAccess.Write, FileShare.Read))
-                {
-                    AutoFlush = true
-                };
-            }
+                AutoFlush = true
+            };
         }
 
         public void Enqueue(string line)
         {
             if (!_channel.Writer.TryWrite(line))
-            {
-                Debug.WriteLine("EasyFileLogger: Failed to enqueue log message.");
-            }
+                throw new InvalidOperationException("The file logger is stopped or has failed.");
         }
 
         private async Task ProcessQueueAsync()
         {
             try
             {
-                await foreach (var item in _channel.Reader.ReadAllAsync(_cts.Token))
+                await foreach (var item in _channel.Reader.ReadAllAsync().ConfigureAwait(false))
                 {
-                    try
-                    {
-                        lock (_fileLock)
-                        {
-                            if (_writer == null)
-                                OpenLogFile();
-
-                            _writer.WriteLine(item);
-                            RotateIfNeeded();
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        Debug.WriteLine($"EasyFileLogger write error: {ex}");
-                    }
+                    _writer!.WriteLine(item);
+                    RotateIfNeeded();
                 }
-            }
-            catch (OperationCanceledException)
-            {
-                // Normal on shutdown
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"EasyFileLogger background error: {ex}");
+                _channel.Writer.TryComplete(ex);
+                throw;
             }
         }
 
         private void RotateIfNeeded()
         {
+            if (new FileInfo(Options.Path).Length <= Options.MaxFileSizeBytes)
+                return;
+
+            _writer!.Dispose();
+            _writer = null;
             try
             {
-                var fi = new FileInfo(Options.Path);
-                if (fi.Exists && fi.Length > Options.MaxFileSizeBytes)
-                {
-                    _writer?.Dispose();
-                    var stamp = DateTime.UtcNow.ToString("yyyyMMdd_HHmmss");
-                    var newName = $"{Options.Path}.{stamp}";
-                    File.Move(Options.Path, newName);
+                var stamp = DateTime.UtcNow.ToString("yyyyMMdd_HHmmss", System.Globalization.CultureInfo.InvariantCulture);
+                var directory = Path.GetDirectoryName(Options.Path);
+                if (string.IsNullOrEmpty(directory))
+                    directory = ".";
+                var namePattern = new Regex("^" + Regex.Escape(Path.GetFileName(Options.Path) + "." + stamp) +
+                    @"(?:_(?<suffix>\d{6,}))?(?:\.gz)?$", RegexOptions.CultureInvariant);
+                var existing = Directory.EnumerateFiles(directory)
+                    .Select(path => namePattern.Match(Path.GetFileName(path)))
+                    .Where(match => match.Success)
+                    .ToList();
+                var suffix = existing.Count == 0 ? -1 : existing.Max(match =>
+                    match.Groups["suffix"].Success ? long.Parse(match.Groups["suffix"].Value) : 0);
+                var rotatedPath = suffix < 0
+                    ? $"{Options.Path}.{stamp}"
+                    : $"{Options.Path}.{stamp}_{suffix + 1:D6}";
 
-                    // NEW: Compress the rotated file if enabled
-                    if (Options.CompressOldLogs)
-                    {
-                        Task.Run(() => CompressLogFile(newName));
-                    }
-
-                    CleanupOldFiles();
-                    OpenLogFile();
-                }
+                File.Move(Options.Path, rotatedPath);
+                if (Options.CompressOldLogs)
+                    CompressLogFile(rotatedPath);
+                CleanupOldFiles();
             }
-            catch (Exception ex)
+            finally
             {
-                Debug.WriteLine($"EasyFileLogger rotation error: {ex}");
+                OpenLogFile();
             }
         }
 
-        // NEW: Compress log file to save space
         private void CompressLogFile(string filePath)
         {
+            var compressedPath = filePath + ".gz";
+            var temporaryPath = compressedPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try
             {
-                var compressedPath = filePath + ".gz";
-                using var originalFileStream = File.OpenRead(filePath);
-                using var compressedFileStream = File.Create(compressedPath);
-                using var compressor = new GZipStream(compressedFileStream, Options.CompressionLevel);
-                originalFileStream.CopyTo(compressor);
+                using (var original = File.OpenRead(filePath))
+                using (var compressed = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                using (var gzip = new GZipStream(compressed, Options.CompressionLevel))
+                    original.CopyTo(gzip);
 
-                // Delete original file after successful compression
+                File.Move(temporaryPath, compressedPath);
                 File.Delete(filePath);
-
-                Debug.WriteLine($"EasyFileLogger: Compressed {filePath} -> {compressedPath}");
             }
-            catch (Exception ex)
+            finally
             {
-                Debug.WriteLine($"EasyFileLogger compression error for {filePath}: {ex}");
+                if (File.Exists(temporaryPath))
+                    File.Delete(temporaryPath);
             }
         }
 
-        // UPDATED: Cleanup now handles both compressed and uncompressed files
         private void CleanupOldFiles()
         {
+            var directory = Path.GetDirectoryName(Options.Path);
+            if (string.IsNullOrEmpty(directory))
+                directory = ".";
+            var baseName = Path.GetFileName(Options.Path);
+            var pattern = new Regex("^" + Regex.Escape(baseName) +
+                @"\.(?<rotation>\d{8}_\d{6}(?:_\d{6,})?)(?:\.gz)?$", RegexOptions.CultureInvariant);
+            var groups = Directory.EnumerateFiles(directory)
+                .Select(path => new { Path = path, Match = pattern.Match(Path.GetFileName(path)) })
+                .Where(file => file.Match.Success)
+                .GroupBy(file => file.Match.Groups["rotation"].Value)
+                .OrderByDescending(group => group.Key, StringComparer.Ordinal)
+                .Skip(Options.KeepFiles);
+
+            foreach (var group in groups)
+                foreach (var file in group)
+                    File.Delete(file.Path);
+        }
+
+        public void Dispose() => DisposeAsync().AsTask().GetAwaiter().GetResult();
+
+        public ValueTask DisposeAsync()
+        {
+            lock (_disposeLock)
+            {
+                if (_disposeTask == null)
+                {
+                    _channel.Writer.TryComplete();
+                    _disposeTask = DrainAndCloseAsync();
+                }
+                return new ValueTask(_disposeTask);
+            }
+        }
+
+        private async Task DrainAndCloseAsync()
+        {
             try
             {
-                var dir = Path.GetDirectoryName(Options.Path) ?? ".";
-                var baseName = Path.GetFileName(Options.Path);
-
-                // Get all log files (both .gz and uncompressed)
-                var allLogFiles = Directory.GetFiles(dir, baseName + ".*")
-                    .Where(f => !f.EndsWith(".tmp") && !f.EndsWith(".lock")) // Exclude temp files
-                    .ToList();
-
-                // Group by base name (without compression extension and timestamp)
-                var fileGroups = allLogFiles
-                    .Select(f => new
-                    {
-                        Path = f,
-                        BaseName = GetBaseFileName(f),
-                        IsCompressed = f.EndsWith(".gz"),
-                        CreationTime = File.GetCreationTime(f)
-                    })
-                    .Where(x => !string.IsNullOrEmpty(x.BaseName))
-                    .GroupBy(x => x.BaseName)
-                    .OrderByDescending(g => g.Max(x => x.CreationTime))
-                    .Skip(Options.KeepFiles)
-                    .ToList();
-
-                // Delete oldest files beyond KeepFiles limit
-                foreach (var group in fileGroups)
-                {
-                    foreach (var file in group)
-                    {
-                        try
-                        {
-                            File.Delete(file.Path);
-                            Debug.WriteLine($"EasyFileLogger: Deleted old log file {file.Path}");
-                        }
-                        catch (Exception ex)
-                        {
-                            Debug.WriteLine($"EasyFileLogger: Failed to delete {file.Path}: {ex}");
-                        }
-                    }
-                }
+                await _background.ConfigureAwait(false);
             }
-            catch (Exception ex)
-            {
-                Debug.WriteLine($"EasyFileLogger cleanup error: {ex}");
-            }
-        }
-
-        // NEW: Helper to get base filename without timestamp and compression extension
-        private string? GetBaseFileName(string filePath)
-        {
-            var fileName = Path.GetFileName(filePath);
-            if (fileName == null) return null;
-
-            // Remove .gz extension if present
-            if (fileName.EndsWith(".gz"))
-            {
-                fileName = fileName[..^3];
-            }
-
-            // Find the last dot that separates the timestamp
-            var lastDot = fileName.LastIndexOf('.');
-            if (lastDot > 0)
-            {
-                // Check if the part after last dot looks like a timestamp (yyyyMMdd_HHmmss)
-                var timestampPart = fileName[(lastDot + 1)..];
-                if (timestampPart.Length == 15 && timestampPart.Contains('_'))
-                {
-                    return fileName[..lastDot];
-                }
-            }
-
-            return fileName;
-        }
-
-        public void Dispose()
-        {
-            DisposeAsync().AsTask().GetAwaiter().GetResult();
-        }
-
-        public async ValueTask DisposeAsync()
-        {
-            _cts.Cancel();
-            _channel.Writer.Complete();
-            try { await _background.ConfigureAwait(false); } catch { }
-            lock (_fileLock)
+            finally
             {
                 _writer?.Dispose();
                 _writer = null;
             }
-            _cts.Dispose();
         }
     }
 }

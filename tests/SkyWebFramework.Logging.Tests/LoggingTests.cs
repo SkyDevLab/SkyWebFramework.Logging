@@ -32,8 +32,6 @@ public class LoggingTests
                 logger.LogInformation("Hello SkyWebFramework.Logging {Number}", 42);
             }
 
-            await Task.Delay(150);
-
             var files = Directory.GetFiles(tempDir, "*.log");
             Assert.NotEmpty(files);
             using var fs = new FileStream(files[0], FileMode.Open, FileAccess.Read, FileShare.ReadWrite);

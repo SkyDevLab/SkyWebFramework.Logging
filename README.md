@@ -42,7 +42,7 @@ builder.Logging.AddEasyFileLogging();
 ### 🗜️ Intelligent Compression
 - GZip compression (85%+ size reduction)
 - Automatic processing of old logs
-- Asynchronous, non-blocking
+- Processed by the background log writer
 - Configurable compression levels
 
 </td>
@@ -86,8 +86,8 @@ using Microsoft.Extensions.Logging;
 var services = new ServiceCollection();
 services.AddLogging(builder => builder.AddEasyFileLogging());
 
-var logger = services.BuildServiceProvider()
-    .GetRequiredService<ILogger<Program>>();
+using var serviceProvider = services.BuildServiceProvider();
+var logger = serviceProvider.GetRequiredService<ILogger<Program>>();
 
 logger.LogInformation("🎉 Hello from SkywebFramework.Logging!");
 ```
@@ -200,6 +200,25 @@ _logger.LogInformation(
 );
 ```
 
+With `UseJsonFormat = true`, each line is a JSON object. The rendered message remains in
+`Message`; named template values are captured under `Properties`, and the original template
+is stored in `MessageTemplate`. Values are serialized when the log call occurs; values that
+cannot be serialized by `System.Text.Json` fall back to their string representation.
+
+### Scopes and trace context
+
+```csharp
+using (_logger.BeginScope(new Dictionary<string, object> { ["CorrelationId"] = correlationId }))
+{
+    _logger.LogInformation("Processing order {OrderId}", orderId);
+}
+```
+
+JSON entries contain an outer-to-inner `Scopes` array, with structured scope values as objects
+and other scopes as strings. An active W3C `System.Diagnostics.Activity` also supplies `TraceId`,
+`SpanId`, and, when present, `ParentSpanId`. Text formats include active scopes and trace
+context too. Scope values are captured at the time of the log call.
+
 ## 🎯 Configuration Patterns
 
 ### 🛠️ Development Environment
@@ -230,14 +249,14 @@ options.CategoryLevels["MyApp.Data.PaymentRepository"] = LogLevel.Debug;
 
 ## 📊 Output Formats
 
-### Compact Text *(Default)*
+### Compact Text
 
 ```
 [2024-01-15 14:30:45.123] [Information] [MyApp.Services.UserService] User created successfully
 [2024-01-15 14:30:45.456] [Warning] [MyApp.Data.UserRepository] Slow query detected (342ms)
 ```
 
-### Detailed Text
+### Detailed Text *(Default)*
 
 ```
 ------------------------------------------------------------------------------------------
@@ -254,7 +273,7 @@ Message:    User created successfully
 
 ```json
 {
-  "Timestamp": "2024-01-15T14:30:45.123Z",
+  "Timestamp": "2024-01-15 14:30:45.123",
   "Level": "Information",
   "Category": "MyApp.Services.UserService",
   "Message": "User created successfully",
@@ -270,16 +289,26 @@ Message:    User created successfully
 
 | Event | Action |
 |-------|--------|
-| File reaches `MaxFileSizeBytes` | Current log rotated to `myapp.log.20240115_143045` |
+| File exceeds `MaxFileSizeBytes` after a write | Current log rotated to `myapp.log.20240115_143045` (with a numeric suffix if needed) |
 | Compression enabled | Rotated file compressed to `myapp.log.20240115_143045.gz` |
-| Exceeds `KeepFiles` limit | Oldest files automatically deleted |
+| Exceeds `KeepFiles` limit | Oldest rotated logs deleted; the active file does not count toward the limit |
+
+`KeepFiles = 0` removes every completed rotation. Retention considers only filenames matching
+the logger's rotation pattern; unrelated files are left untouched. Compression completes before
+retention runs, and the original rotated file is removed only after the gzip file is complete.
+Do not configure multiple processes to write to the same log path.
+
+Dispose the service provider or logger provider during shutdown. Disposal stops accepting entries,
+drains accepted entries, and waits for rotation and compression to finish. I/O failures in the
+background writer are surfaced when the provider is disposed; logging after shutdown or a writer
+failure throws `InvalidOperationException`.
 
 ### Compression Benefits
 
 - **10MB log file** → **~1.5MB compressed** (85% reduction)
 - Keep more history without extra disk space
 - Faster backups and transfers
-- Asynchronous processing (no performance impact)
+- Compression runs on the background writer and can delay subsequent entries
 
 ## 💡 Performance Tips
 
@@ -324,7 +353,7 @@ builder.Logging.AddEasyFileLogging(options =>
     // File management
     options.Path = "logs/production.log";
     options.MaxFileSizeBytes = 50 * 1024 * 1024;  // 50 MB
-    options.KeepFiles = 30;                        // 30 days of logs
+    options.KeepFiles = 30;                        // 30 rotated logs
     
     // Output format
     options.UseJsonFormat = true;                  // Structured logs

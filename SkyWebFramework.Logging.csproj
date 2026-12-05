@@ -10,10 +10,10 @@
 
 		<!-- NuGet Package Identity -->
 		<PackageId>SkyWebFramework.Logging</PackageId>
-		<Version>1.0.3</Version>
-		<PackageVersion>1.0.3</PackageVersion>
-		<AssemblyVersion>1.0.3.0</AssemblyVersion>
-		<FileVersion>1.0.3.0</FileVersion>
+		<Version>1.1.1</Version>
+		<PackageVersion>1.1.1</PackageVersion>
+		<AssemblyVersion>1.1.1.0</AssemblyVersion>
+		<FileVersion>1.1.1.0</FileVersion>
 
 		<!-- Author Information -->
 		<Authors>Surya Pratap Singh</Authors>

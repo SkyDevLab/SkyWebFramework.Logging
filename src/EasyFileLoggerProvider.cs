@@ -68,7 +68,7 @@ namespace SkyWebFramework.Logging
                             if (_writer == null)
                                 OpenLogFile();
 
-                            _writer.WriteLine(item);
+                            _writer?.WriteLine(item);
                             RotateIfNeeded();
                         }
                     }

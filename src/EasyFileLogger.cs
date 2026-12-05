@@ -15,7 +15,11 @@ namespace SkyWebFramework.Logging
             _provider = provider;
         }
 
-        public IDisposable BeginScope<TState>(TState state) => NullScope.Instance;
+#if NET7_0_OR_GREATER
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => NullScope.Instance;
+#else
+        public IDisposable? BeginScope<TState>(TState state) => NullScope.Instance;
+#endif
 
         public bool IsEnabled(LogLevel logLevel)
         {
